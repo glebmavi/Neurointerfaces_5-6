@@ -1,0 +1,1 @@
+# UI-элементы для управления (start/stop, sliders)
