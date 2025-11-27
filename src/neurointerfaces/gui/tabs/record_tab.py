@@ -1,4 +1,4 @@
-from typing import List, Dict, Optional
+from typing import List, Dict, Optional, Tuple, Any
 import time
 import pandas as pd
 import numpy as np
@@ -44,6 +44,8 @@ class RecordTabWidget(QWidget):
 
         self.plot_timer = QTimer(self)
         self.plot_timer.timeout.connect(self._update_plot)
+
+        self.full_data: List[Tuple[float, Dict[str, Any]]] = []
 
         # Данные для отрисовки
         self.plot_data: Dict[str, Dict[str, List[float]]] = {}  # {'A0': {'time': [], 'value': []}}
@@ -180,6 +182,7 @@ class RecordTabWidget(QWidget):
 
         # 2. Очистка буферов и графиков
         self.data_buffer.clear()
+        self.full_data = []
         self._reset_plots(pin_names)
         self.start_time = time.time()
 
@@ -244,6 +247,9 @@ class RecordTabWidget(QWidget):
         if not new_data:
             return
 
+        # Accumulate for full save
+        self.full_data.extend(new_data)
+
         window_s = self.window_spin.value()
         current_time = time.time() - self.start_time
 
@@ -279,43 +285,15 @@ class RecordTabWidget(QWidget):
 
     @Slot()
     def save_current_buffer(self):
-        # Мы не можем использовать data_buffer (он чистится),
-        # поэтому мы должны использовать данные, которые храним для графиков.
-
         path, _ = QFileDialog.getSaveFileName(self, "Сохранить CSV", "", "CSV файлы (*.csv)")
         if not path:
             return
 
         try:
-            # Преобразуем наш self.plot_data в DataFrame
-            # Это не идеально (данные могут быть разной длины),
-            # лучше при записи сразу писать в общий буфер
-
-            # *Улучшение*: Вместо `pop_all` в `_update_plot`, `IDataBuffer`
-            # должен иметь метод `get_all_data()`.
-
-            # Используем `get_all_data` из нашего `ThreadSafeBuffer`
-            all_data_tuples = self.data_buffer.get_all_data()
+            all_data_tuples = self.full_data
 
             if not all_data_tuples:
-                # Если буфер `pop_all` уже очистил, берем с графика
-                if not self.plot_data:
-                    raise ValueError("Нет данных для сохранения.")
-                # Собираем данные из `plot_data`
-                # (Это менее надежно, т.к. данные обрезаны окном)
-                # *Примечание*: Реализация `_update_plot` сейчас обрезает `plot_data`.
-                # В реальном проекте, `IDataBuffer` не должен использовать `pop_all`
-                # для отрисовки, а `get_new_data(since_timestamp)`.
-                # Но, следуя `pop_all`, нам нужен *второй* буфер для сохранения.
-
-                # *Быстрое решение*: Давайте изменим `_update_plot`
-                # чтобы он не чистил буфер, а `stop_acquisition` чистил.
-                # *НЕТ*, `pop_all` был в `IDataBuffer`.
-
-                # *ОК, компромисс*: `IDataBuffer` имеет `get_all_data()`
-                # (я добавил его в `buffer.py`). `stop_acquisition` *не* чистит буфер.
-
-                QMessageBox.warning(self, "Нет данных", "Нет данных в буфере для сохранения.")
+                QMessageBox.warning(self, "Нет данных", "Нет данных для сохранения.")
                 return
 
             # Конвертируем List[Tuple[float, dict]] в DataFrame
@@ -329,14 +307,7 @@ class RecordTabWidget(QWidget):
 
             header = sorted(list(header_set))
 
-            # Создаем DataFrame (может быть медленно, если данных > 1M)
             df = pd.DataFrame(rows, columns=header)
-
-            # Используем IStorage
-            # `save_csv` ожидает `header` и `rows` (iterables)
-            # Передадим ему данные в нужном формате
-
-            # `rows` уже почти готов, нужно `header`
             df_rows = df.values.tolist()
             self.storage.save_csv(path, header, df_rows)
 
@@ -353,7 +324,7 @@ class RecordTabWidget(QWidget):
     def _set_ui_recording(self, recording: bool):
         self.start_button.setEnabled(not recording)
         self.stop_button.setEnabled(recording)
-        self.save_button.setEnabled(not recording and self.data_buffer.get_all_data() is not None)
+        self.save_button.setEnabled(not recording and bool(self.full_data))
 
         # Блокируем настройки во время записи
         self.protocol_combo.setEnabled(not recording)

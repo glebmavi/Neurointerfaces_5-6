@@ -6,7 +6,7 @@ from src.neurointerfaces.gui.main_window import MainWindow
 from src.neurointerfaces.core.storage import PandasStorage
 from src.neurointerfaces.core.protocols import ProtocolFactory
 from src.neurointerfaces.processing.preprocessors import DataPreprocessor
-from src.neurointerfaces.processing.filters import BandpassFilter
+from src.neurointerfaces.processing.filters import BandpassFilter, NotchFilter
 from src.neurointerfaces.processing.transforms import SpectralTransformer
 from src.neurointerfaces.processing.feature_calc import FeatureCalculator
 
@@ -25,6 +25,7 @@ def main():
     # 2. Инициализация сервисов анализа
     preprocessor = DataPreprocessor()
     b_filter = BandpassFilter()
+    notch_filter = NotchFilter()
     transformer = SpectralTransformer()
     feature_calc = FeatureCalculator()
 
@@ -33,6 +34,8 @@ def main():
         "storage": storage,
         "preprocessor": preprocessor,
         "filter": b_filter,
+        "broad_filter": b_filter,
+        "notch_filter": notch_filter,
         "transformer": transformer,
         "feature_calc": feature_calc
     }

@@ -27,11 +27,11 @@ class BrainWave(Enum):
 
 
 bands_map = {
-    BrainWave.ALPHA: (8, 13),
-    BrainWave.BETA: (13, 30),
-    BrainWave.GAMMA: (30, 130),
-    BrainWave.THETA: (4, 8),
-    BrainWave.DELTA: (0.5, 4),
+    BrainWave.ALPHA.value: (8, 13),
+    BrainWave.BETA.value: (13, 30),
+    BrainWave.GAMMA.value: (30, 130),
+    BrainWave.THETA.value: (4, 8),
+    BrainWave.DELTA.value: (0.5, 4),
 }
 
 

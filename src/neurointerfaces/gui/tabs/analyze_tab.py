@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
 
 from src.neurointerfaces.core.storage import IStorage
 from src.neurointerfaces.processing.preprocessors import IPreprocessor
-from src.neurointerfaces.processing.filters import IFilter
+from src.neurointerfaces.processing.filters import IFilter, NotchFilter
 from src.neurointerfaces.processing.transforms import SpectralTransformer
 from src.neurointerfaces.processing.feature_calc import IFeatureCalculator
 from src.neurointerfaces.gui.widgets.plot_widget import PlotWidget
@@ -29,6 +29,8 @@ class AnalysisWorker(QObject):
                  storage: IStorage,
                  preprocessor: IPreprocessor,
                  bandpass_filter: IFilter,
+                 broad_bandpass_filter: IFilter,
+                 notch_filter: NotchFilter,
                  transformer: SpectralTransformer,
                  feature_calc: IFeatureCalculator,
                  file_path: str,
@@ -39,6 +41,8 @@ class AnalysisWorker(QObject):
         self.storage = storage
         self.preprocessor = preprocessor
         self.bandpass_filter = bandpass_filter
+        self.broad_bandpass_filter = broad_bandpass_filter
+        self.notch_filter = notch_filter
         self.transformer = transformer
         self.feature_calc = feature_calc
 
@@ -58,10 +62,10 @@ class AnalysisWorker(QObject):
             if not self.is_running: return
 
             # 2. Предобработка
-            df = self.preprocessor.remove_nans(df)
+            df = self.preprocessor.interpolate(df, self.signal_col)
             # Удаляем выбросы только из сигнала
             df[self.signal_col] = self.preprocessor.remove_spikes(
-                df[self.signal_col].values, threshold=3.5
+                df[self.signal_col].values, threshold=5.0
             )
             if not self.is_running: return
 
@@ -75,8 +79,16 @@ class AnalysisWorker(QObject):
                 raise ValueError("Не удалось определить частоту дискретизации (Fs) из временного столбца.")
 
             # 4. Фильтрация
-            # Конфигурируем фильтр на лету
-            self.bandpass_filter.configure(low_hz=float(self.band[0]), high_hz=float(self.band[1]), fs=fs)
+            # Notch filter at 50 Hz
+            self.notch_filter.configure(50.0, fs)
+            signal = self.notch_filter.apply(signal)
+
+            # Broad bandpass 1-40 Hz # TODO: Why 1-40?
+            self.broad_bandpass_filter.configure(1.0, 40.0, fs)
+            signal = self.broad_bandpass_filter.apply(signal)
+
+            # Target bandpass
+            self.bandpass_filter.configure(float(self.band[0]), float(self.band[1]), fs)
             filtered_signal = self.bandpass_filter.apply(signal)
             df['filtered'] = filtered_signal
             if not self.is_running: return
@@ -112,6 +124,8 @@ class AnalysisTabWidget(QWidget):
                  storage: IStorage,
                  preprocessor: IPreprocessor,
                  bandpass_filter: IFilter,
+                 broad_bandpass_filter: IFilter,
+                 notch_filter: NotchFilter,
                  transformer: SpectralTransformer,
                  feature_calc: IFeatureCalculator,
                  parent: QWidget = None):
@@ -132,6 +146,8 @@ class AnalysisTabWidget(QWidget):
         self.storage = storage
         self.preprocessor = preprocessor
         self.bandpass_filter = bandpass_filter
+        self.broad_bandpass_filter = broad_bandpass_filter
+        self.notch_filter = notch_filter
         self.transformer = transformer
         self.feature_calc = feature_calc
 
@@ -280,6 +296,7 @@ class AnalysisTabWidget(QWidget):
         # Создаем воркер и поток
         self.worker = AnalysisWorker(
             self.storage, self.preprocessor, self.bandpass_filter,
+            self.broad_bandpass_filter, self.notch_filter,
             self.transformer, self.feature_calc,
             self.current_file_path, time_col, signal_col, band
         )
@@ -327,6 +344,15 @@ class AnalysisTabWidget(QWidget):
         """Останавливает активный поток анализа."""
         if self.worker:
             self.worker.stop()
-        if self.worker_thread and self.worker_thread.isRunning():
-            self.worker_thread.quit()
-            self.worker_thread.wait(2000)  # Ждем 2 сек
+
+        if self.worker_thread:
+            try:
+                if self.worker_thread.isRunning():
+                    self.worker_thread.quit()
+                    self.worker_thread.wait(2000)
+            except RuntimeError:
+                pass  # thread already deleted
+
+        # ALWAYS reset references
+        self.worker = None
+        self.worker_thread = None

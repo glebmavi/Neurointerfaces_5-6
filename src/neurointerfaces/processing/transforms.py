@@ -33,10 +33,8 @@ class SpectralTransformer:
         """
         data_np = np.asarray(data)
 
-        # nperseg - длина сегмента.
-        # Если сигнал короткий, Уэлч может упасть.
-        # Убедимся, что nperseg не больше длины сигнала.
-        nperseg = min(256, len(data_np))
+        # nperseg - длина сегмента: 1 секунда
+        nperseg = min(int(fs * 1), len(data_np))
         if nperseg < 2:
             return [], []  # Слишком мало данных
 

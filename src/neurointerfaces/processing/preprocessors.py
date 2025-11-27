@@ -18,7 +18,7 @@ class IPreprocessor(ABC):
         pass
 
     @abstractmethod
-    def interpolate(self, data: pd.Series) -> pd.Series:
+    def interpolate(self, data: pd.DataFrame, signal_col: str) -> pd.DataFrame:
         """Линейная интерполяция пропущенных значений (NaN)."""
         pass
 
@@ -78,8 +78,8 @@ class DataPreprocessor(IPreprocessor):
 
         return data_clean
 
-    def interpolate(self, data: pd.Series) -> pd.Series:
+    def interpolate(self, data: pd.DataFrame, signal_col: str) -> pd.DataFrame:
         """Линейная интерполяция."""
-        ret = data
-        ret.interpolate(method='linear', limit_direction='both')
+        ret = data.copy()
+        ret[signal_col] = ret[signal_col].interpolate(method='linear', limit_direction='both')
         return ret

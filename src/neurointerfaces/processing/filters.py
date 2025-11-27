@@ -2,7 +2,7 @@
 from abc import ABC, abstractmethod
 from typing import List
 import numpy as np
-from scipy.signal import butter, sosfiltfilt, sosfreqz
+from scipy.signal import butter, sosfiltfilt, sosfreqz, iirnotch, filtfilt
 
 
 class IFilter(ABC):
@@ -63,3 +63,35 @@ class BandpassFilter(IFilter):
             return None, None
         w, h = sosfreqz(self.sos, worN=2000, fs=self.fs)
         return w, np.abs(h)
+
+class NotchFilter:
+    """
+    Реализация Notch фильтра для удаления шума на конкретной частоте (например, 50 Hz).
+    """
+    def __init__(self):
+        self.b = None
+        self.a = None
+        self.fs = None
+
+    def configure(self, notch_freq: float, fs: float, q: float = 30.0) -> None:
+        """
+        Создает коэффициенты фильтра.
+        notch_freq: Частота для удаления (Hz)
+        q: Качество (quality factor)
+        fs: Частота дискретизации
+        """
+        self.fs = fs
+        self.b, self.a = iirnotch(notch_freq, q, fs)
+
+    def apply(self, data: List[float]) -> List[float]:
+        """
+        Применяет фильтр (filtfilt - zero-phase filtering).
+        """
+        if self.b is None or self.a is None:
+            raise ValueError("Фильтр не сконфигурирован. Вызовите configure() сначала.")
+
+        data_np = np.asarray(data)
+
+        filtered_data = filtfilt(self.b, self.a, data_np)
+
+        return filtered_data.tolist()

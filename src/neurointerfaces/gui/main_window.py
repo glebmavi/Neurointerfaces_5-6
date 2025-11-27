@@ -28,6 +28,8 @@ class MainWindow(QMainWindow):
             storage=analysis_services.get("storage"),
             preprocessor=analysis_services.get("preprocessor"),
             bandpass_filter=analysis_services.get("filter"),
+            broad_bandpass_filter=analysis_services.get("broad_filter"),
+            notch_filter=analysis_services.get("notch_filter"),
             transformer=analysis_services.get("transformer"),
             feature_calc=analysis_services.get("feature_calc")
         )
