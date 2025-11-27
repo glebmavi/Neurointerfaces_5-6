@@ -1,5 +1,4 @@
 # QThread/Worker для чтения с Arduino
-from abc import ABC, abstractmethod
 from typing import List, Optional
 import time
 
@@ -9,19 +8,7 @@ from src.neurointerfaces.core.buffer import IDataBuffer
 from src.neurointerfaces.config.models import SignalChannelConfig
 
 
-class IReaderWorker(ABC):
-    """Абстрактный QThread-подобный воркер, который читает данные из IProtocol и кидает в IDataBuffer."""
-
-    @abstractmethod
-    def run(self) -> None:
-        pass
-
-    @abstractmethod
-    def stop(self) -> None:
-        pass
-
-
-class ReaderWorker(QObject, IReaderWorker):
+class ReaderWorker(QObject):
     """
     Воркер, который выполняется в QThread.
     Читает данные из IProtocol и помещает их в IDataBuffer.
@@ -54,7 +41,7 @@ class ReaderWorker(QObject, IReaderWorker):
 
         try:
             # Конфигурируем протокол (особенно важно для Firmata)
-            self.protocol.configure(self.protocol.config, self.pin_names) # TODO: function arguments wrong
+            self.protocol.configure(self.protocol.config, self.pin_names)
             self.protocol.connect()
 
             if not self.protocol.is_connected():

@@ -6,14 +6,16 @@ import serial
 import serial.tools.list_ports
 import numpy as np
 import time
-import pyfirmata
-
+from pyfirmata import Arduino, util, Pin
 
 from src.neurointerfaces.config.models import ProtocolConfig
 
 
 class IProtocol(ABC):
     """Абстрактный интерфейс для протоколов связи с Arduino."""
+
+    def __init__(self):
+        self.config: Optional[ProtocolConfig] = None
 
     @abstractmethod
     def connect(self) -> None:
@@ -46,6 +48,7 @@ class PySerialProtocol(IProtocol):
     """Реализация протокола через pySerial."""
 
     def __init__(self):
+        super().__init__()
         self.serial_conn: Optional[serial.Serial] = None
         self.config: Optional[ProtocolConfig] = None
 
@@ -92,13 +95,12 @@ class FirmataProtocol(IProtocol):
     """Реализация протокола через Firmata."""
 
     def __init__(self):
-        if pyfirmata is None:
-            raise ImportError("pyfirmata не установлена. Пожалуйста, установите: pip install pyfirmata")
-        self.board: Optional[pyfirmata.Arduino] = None
+        super().__init__()
+        self.board: Optional[Arduino] = None
         self.config: Optional[ProtocolConfig] = None
-        self.pins: Dict[str, pyfirmata.Pin] = {}
+        self.pins: Dict[str, Pin] = {}
         self.channels: List[str] = []  # Имена пинов, 'A0', 'A1'
-        self.iterator: Optional[pyfirmata.util.Iterator] = None # TODO: Cannot find reference 'util' in '__init__.py'
+        self.iterator: Optional[util.Iterator] = None
 
     def configure(self, config: ProtocolConfig, channels: List[str]) -> None:
         self.config = config
@@ -108,8 +110,8 @@ class FirmataProtocol(IProtocol):
         if not self.config:
             raise ValueError("Конфигурация не установлена.")
         try:
-            self.board = pyfirmata.Arduino(self.config.port)
-            self.iterator = pyfirmata.util.Iterator(self.board) # TODO: Cannot find reference 'util' in '__init__.py'
+            self.board = Arduino(self.config.port)
+            self.iterator = util.Iterator(self.board)
             self.iterator.start()
 
             for pin_name in self.channels:
@@ -122,12 +124,15 @@ class FirmataProtocol(IProtocol):
             raise ConnectionError(f"Не удалось подключиться к Firmata {self.config.port}: {e}")
 
     def disconnect(self) -> None:
-        if self.iterator:
-            self.iterator.stop()
         if self.board:
             self.board.exit()
-        self.board = None
-        self.pins = {}
+            self.board = None
+
+        if self.iterator and self.iterator.is_alive():
+            self.iterator.join(timeout=1.0)  # Ждём до 1 сек
+
+        self.iterator = None
+        self.pins.clear()
 
     def is_connected(self) -> bool:
         return self.board is not None
@@ -163,6 +168,7 @@ class SimulatorProtocol(IProtocol):
     """Протокол-симулятор для генерации тестовых данных (синус + шум)."""
 
     def __init__(self):
+        super().__init__()
         self.config = None
         self.channels = []
         self.start_time = 0

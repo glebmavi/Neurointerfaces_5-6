@@ -2,7 +2,7 @@
 from abc import ABC, abstractmethod
 from typing import List
 import numpy as np
-from scipy.signal import butter, sosfiltfilt, sosfreqz, filtfilt
+from scipy.signal import butter, sosfiltfilt, sosfreqz
 
 
 class IFilter(ABC):
@@ -24,7 +24,6 @@ class BandpassFilter(IFilter):
     Реализация Bandpass фильтра Баттерворта.
     Использует 'sos' (second-order sections) для численной стабильности.
     """
-    # TODO: More descriptive but shorter comments
 
     def __init__(self):
         self.sos = None
@@ -40,7 +39,7 @@ class BandpassFilter(IFilter):
         low = low_hz / nyquist
         high = high_hz / nyquist
 
-        # 'sos' (second-order sections) - более стабильный, чем 'ba'
+        # 'sos' (second-order sections)
         self.sos = butter(order, [low, high], btype='band', analog=False, output='sos')
 
     def apply(self, data: List[float]) -> List[float]:

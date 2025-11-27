@@ -1,4 +1,3 @@
-from abc import ABC, abstractmethod
 from typing import Optional
 import numpy as np
 
@@ -12,15 +11,10 @@ from PySide6.QtWidgets import (
 from src.neurointerfaces.core.storage import IStorage
 from src.neurointerfaces.processing.preprocessors import IPreprocessor
 from src.neurointerfaces.processing.filters import IFilter
-from src.neurointerfaces.processing.transforms import ITransform
+from src.neurointerfaces.processing.transforms import SpectralTransformer
 from src.neurointerfaces.processing.feature_calc import IFeatureCalculator
 from src.neurointerfaces.gui.widgets.plot_widget import PlotWidget
-
-
-class IAnalyzeTab(ABC):
-    @abstractmethod
-    def run_analysis(self) -> None:
-        pass
+from src.neurointerfaces.config.models import BrainWave, bands_map
 
 
 class AnalysisWorker(QObject):
@@ -35,12 +29,12 @@ class AnalysisWorker(QObject):
                  storage: IStorage,
                  preprocessor: IPreprocessor,
                  bandpass_filter: IFilter,
-                 transformer: ITransform,
+                 transformer: SpectralTransformer,
                  feature_calc: IFeatureCalculator,
                  file_path: str,
                  time_col: str,
                  signal_col: str,
-                 band: tuple):
+                 band: tuple[float, float]):
         super().__init__()
         self.storage = storage
         self.preprocessor = preprocessor
@@ -76,24 +70,24 @@ class AnalysisWorker(QObject):
             time_v = df[self.time_col].values
 
             # 3. Определение Fs (частоты дискретизации)
-            fs = 1.0 / np.mean(np.diff(time_v))
+            fs = float(1.0 / np.mean(np.diff(time_v)))
             if np.isnan(fs) or fs <= 0:
                 raise ValueError("Не удалось определить частоту дискретизации (Fs) из временного столбца.")
 
             # 4. Фильтрация
             # Конфигурируем фильтр на лету
-            self.bandpass_filter.configure(low_hz=self.band[0], high_hz=self.band[1], fs=fs) # TODO: Expected type 'float', got 'floating[Any]' instead 
+            self.bandpass_filter.configure(low_hz=float(self.band[0]), high_hz=float(self.band[1]), fs=fs)
             filtered_signal = self.bandpass_filter.apply(signal)
             df['filtered'] = filtered_signal
             if not self.is_running: return
 
             # 5. Вычисление спектра (Welch)
-            freqs, psd = self.transformer.compute_welch(filtered_signal, fs=fs) # TODO: Expected type 'float', got 'floating[Any]' instead 
+            freqs, psd = self.transformer.compute_welch(filtered_signal, fs=fs)
             if not self.is_running: return
 
             # 6. Вычисление мощности
-            abs_power = self.feature_calc.absolute_power(freqs, psd, self.band) # TODO: Expected type 'tuple[float, float]', got 'tuple' instead 
-            rel_power = self.feature_calc.relative_power(freqs, psd, self.band) # TODO: Expected type 'tuple[float, float]', got 'tuple' instead 
+            abs_power = self.feature_calc.absolute_power(freqs, psd, self.band)
+            rel_power = self.feature_calc.relative_power(freqs, psd, self.band)
 
             features = {
                 "fs": fs,
@@ -112,13 +106,13 @@ class AnalysisWorker(QObject):
         self.is_running = False
 
 
-class AnalysisTabWidget(QWidget, IAnalyzeTab):
+class AnalysisTabWidget(QWidget):
 
     def __init__(self,
                  storage: IStorage,
                  preprocessor: IPreprocessor,
                  bandpass_filter: IFilter,
-                 transformer: ITransform,
+                 transformer: SpectralTransformer,
                  feature_calc: IFeatureCalculator,
                  parent: QWidget = None):
         super().__init__(parent)
@@ -161,7 +155,7 @@ class AnalysisTabWidget(QWidget, IAnalyzeTab):
         load_layout = QVBoxLayout()
         self.load_button = QPushButton("Импорт CSV файла...")
         self.preview_table = QTableWidget(5, 3)  # 5 строк превью
-        self.preview_table.setEditTriggers(QAbstractItemView.NoEditTriggers) # TODO: Unresolved attribute reference 'NoEditTriggers' for class 'QAbstractItemView' 
+        self.preview_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         load_layout.addWidget(self.load_button)
         load_layout.addWidget(self.preview_table)
         load_group.setLayout(load_layout)
@@ -179,13 +173,7 @@ class AnalysisTabWidget(QWidget, IAnalyzeTab):
         params_group = QGroupBox("3. Параметры анализа")
         params_layout = QFormLayout()
         self.band_combo = QComboBox()
-        self.band_combo.addItems([ # TODO: Extract options to dicts or enums in config package
-            "Alpha (8-13 Hz)",
-            "Beta (13-30 Hz)",
-            "Theta (4-8 Hz)",
-            "Delta (0.5-4 Hz)",
-            "Full (0.5-40 Hz)"
-        ])
+        self.band_combo.addItems([b.value for b in BrainWave])
         self.run_analysis_button = QPushButton("🚀 Запустить анализ")
         self.run_analysis_button.setEnabled(False)
         params_layout.addRow("Ритм (Band):", self.band_combo)
@@ -286,15 +274,7 @@ class AnalysisTabWidget(QWidget, IAnalyzeTab):
 
         time_col = self.time_col_combo.currentText()
         signal_col = self.signal_col_combo.currentText()
-        # TODO: Extract options to dicts or enums in config package
         band_str = self.band_combo.currentText()
-        bands_map = {
-            "Alpha (8-13 Hz)": (8, 13),
-            "Beta (13-30 Hz)": (13, 30),
-            "Theta (4-8 Hz)": (4, 8),
-            "Delta (0.5-4 Hz)": (0.5, 4),
-            "Full (0.5-40 Hz)": (0.5, 40)
-        }
         band = bands_map.get(band_str, (8, 13))
 
         # Создаем воркер и поток

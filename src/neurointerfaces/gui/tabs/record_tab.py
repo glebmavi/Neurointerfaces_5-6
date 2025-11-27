@@ -1,4 +1,3 @@
-from abc import ABC, abstractmethod
 from typing import List, Dict, Optional
 import time
 import pandas as pd
@@ -14,30 +13,28 @@ from PySide6.QtWidgets import (
 from src.neurointerfaces.core.protocols import IProtocol, IProtocolFactory
 from src.neurointerfaces.core.storage import IStorage
 from src.neurointerfaces.core.buffer import ThreadSafeBuffer
-from src.neurointerfaces.config.models import ProtocolConfig, SignalChannelConfig
+from src.neurointerfaces.config.models import ProtocolConfig, SignalChannelConfig, ProtocolType, BaudRate
 from src.neurointerfaces.gui.widgets.plot_widget import PlotWidget
 from src.neurointerfaces.io.reader import ReaderWorker
 
 
-class IRecordTab(ABC):
-    @abstractmethod
-    def start_acquisition(self) -> None:
-        pass
-
-    @abstractmethod
-    def stop_acquisition(self) -> None:
-        pass
-
-    @abstractmethod
-    def save_current_buffer(self) -> None:
-        pass
-
-
-class RecordTabWidget(QWidget, IRecordTab):
+class RecordTabWidget(QWidget):
 
     def __init__(self, storage: IStorage, protocol_factory: IProtocolFactory, parent: QWidget = None):
         super().__init__(parent)
 
+        self.plot_curves = None
+        self.plot_widget = None
+        self.save_button = None
+        self.stop_button = None
+        self.start_button = None
+        self.window_spin = None
+        self.refresh_spin = None
+        self.channels_input = None
+        self.baud_combo = None
+        self.refresh_ports_btn = None
+        self.port_combo = None
+        self.protocol_combo = None
         self.storage = storage
         self.protocol_factory = protocol_factory
 
@@ -67,9 +64,9 @@ class RecordTabWidget(QWidget, IRecordTab):
         # 1. Настройки подключения
         conn_group = QGroupBox("Параметры подключения")
         conn_layout = QFormLayout()
-        # TODO: Extract options to dicts or enums in config package
+
         self.protocol_combo = QComboBox()
-        self.protocol_combo.addItems(['pyserial', 'firmata', 'simulator'])
+        self.protocol_combo.addItems([p.value for p in ProtocolType])
 
         self.port_combo = QComboBox()
         self.refresh_ports_btn = QPushButton("Обновить")
@@ -78,8 +75,8 @@ class RecordTabWidget(QWidget, IRecordTab):
         port_layout.addWidget(self.refresh_ports_btn)
 
         self.baud_combo = QComboBox()
-        self.baud_combo.addItems(['9600', '19200', '38400', '57600', '115200'])
-        self.baud_combo.setCurrentText('115200')
+        self.baud_combo.addItems([str(b.value) for b in BaudRate])
+        self.baud_combo.setCurrentText(str(BaudRate.B_115200.value))
 
         self.channels_input = QLineEdit("A0")
         self.channels_input.setPlaceholderText("Пример: A0,A1,A2")

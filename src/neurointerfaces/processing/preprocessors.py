@@ -29,12 +29,11 @@ class DataPreprocessor(IPreprocessor):
         """Удаляет любые строки, содержащие NaN."""
         return data.dropna()
 
-    # TODO: Verify if spikes removal is correct
-    def remove_spikes(self, data: np.ndarray, threshold: float = 3.5) -> np.ndarray:
+    def remove_spikes(self, data: np.ndarray, threshold: float = 5.0) -> np.ndarray:
         """
-        Заменяет выбросы (пики) медианным значением.
+        Заменяет выбросы (пики) средним значением в окне i-2,i-1,i,i+1,i+2.
         Выброс определяется с помощью Median Absolute Deviation (MAD).
-        Порог (threshold) - это Z-оценка на основе MAD. 3.5 - стандартное значение.
+        Порог (threshold) - это Z-оценка на основе MAD.
         """
         if data.ndim != 1:
             raise ValueError("Данные должны быть одномерным массивом.")
@@ -55,16 +54,27 @@ class DataPreprocessor(IPreprocessor):
             mad = mad_equivalent
 
         # Вычисляем Z-оценку на основе MAD
-        # 0.6745 - это 0.75 квантиль нормального распределения,
-        # который делает MAD Z-score ~ Standard Z-score
         z_score_mad = 0.6745 * abs_deviation / mad
 
-        # Находим индексы выбросов
+        # Находим индексы выбросов с увеличенным порогом
         spike_indices = np.where(z_score_mad > threshold)[0]
 
-        # Заменяем выбросы медианой
-        # (Можно также интерполировать, но замена медианой проще)
-        data_clean[spike_indices] = median
+        # Заменяем выбросы средним значением в окрестности
+        for i in spike_indices:
+            # Определяем границы окна
+            left = max(0, i - 2)
+            right = min(len(data_clean), i + 3)
+
+            # Создаем массив индексов окна, исключая сам экстремум
+            window_indices = list(range(left, right))
+            if i in window_indices:
+                window_indices.remove(i)
+
+            # Вычисляем среднее значение в окне (без экстремума)
+            if window_indices:
+                window_values = data_clean[window_indices]
+                mean_value = np.mean(window_values)
+                data_clean[i] = mean_value
 
         return data_clean
 

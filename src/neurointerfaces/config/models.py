@@ -1,6 +1,38 @@
 # dataclasses для настроек
 from dataclasses import dataclass, field
 from typing import List, Optional, Dict, Any
+from enum import Enum
+
+
+class ProtocolType(Enum):
+    PYSERIAL = 'pyserial'
+    FIRMATA = 'firmata'
+    SIMULATOR = 'simulator'
+
+
+class BaudRate(Enum):
+    B_9600 = 9600
+    B_19200 = 19200
+    B_38400 = 38400
+    B_57600 = 57600
+    B_115200 = 115200
+
+
+class BrainWave(Enum):
+    ALPHA = "Alpha (8-13 Hz)"
+    BETA = "Beta (13-30 Hz)"
+    GAMMA = "Gamma (30-130 Hz)"
+    THETA = "Theta (4-8 Hz)"
+    DELTA = "Delta (0.5-4 Hz)"
+
+
+bands_map = {
+    BrainWave.ALPHA: (8, 13),
+    BrainWave.BETA: (13, 30),
+    BrainWave.GAMMA: (30, 130),
+    BrainWave.THETA: (4, 8),
+    BrainWave.DELTA: (0.5, 4),
+}
 
 
 @dataclass

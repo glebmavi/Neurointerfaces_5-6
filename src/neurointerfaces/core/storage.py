@@ -1,8 +1,7 @@
 # сохранение в CSV
 from abc import ABC, abstractmethod
-from typing import Iterable, Any, List
+from typing import Iterable, Any, List, Tuple
 import pandas as pd
-import csv
 
 
 class IStorage(ABC):
@@ -11,7 +10,7 @@ class IStorage(ABC):
         pass
 
     @abstractmethod
-    def load_csv_preview(self, path: str, nrows: int = 10) -> (List[str], List[List[str]]): # TODO: Type hint is invalid or refers to the expression which is not a correct type
+    def load_csv_preview(self, path: str, nrows: int = 10) -> Tuple[List[str], List[List[str]]]:
         """Возвращает (header, data)"""
         pass
 
@@ -25,13 +24,13 @@ class PandasStorage(IStorage):
 
     def save_csv(self, path: str, header: Iterable[str], rows: Iterable[Iterable[Any]]) -> None:
         try:
-            df = pd.DataFrame(data=rows, columns=header) # TODO: Expected type 'ExtensionArray | ndarray[tuple[Any, ...], dtype[Any]] | Index | Series | SequenceNotStr | range | None', got 'Iterable[str]' instead
+            df = pd.DataFrame(data=list(rows), columns=list(header))
             df.to_csv(path, index=False)
         except Exception as e:
             print(f"Ошибка сохранения CSV: {e}")
             # В реальном приложении здесь должен быть raise или логгирование
 
-    def load_csv_preview(self, path: str, nrows: int = 10) -> (List[str], List[List[str]]): # TODO: Type hint is invalid or refers to the expression which is not a correct type
+    def load_csv_preview(self, path: str, nrows: int = 10) -> Tuple[List[str], List[List[str]]]:
         try:
             df = pd.read_csv(path, nrows=nrows, dtype=str)
             header = df.columns.tolist()

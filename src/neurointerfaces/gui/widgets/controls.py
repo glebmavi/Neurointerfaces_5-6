@@ -4,7 +4,7 @@
 # для упрощения. Этот файл можно использовать
 # для создания кастомных виджетов, если потребуется.)
 
-from PySide6.QtWidgets import QPushButton # TODO: Unresolved reference 'QPushButton'
+from PySide6.QtWidgets import QPushButton
 
 class StartButton(QPushButton):
     def __init__(self, parent=None):

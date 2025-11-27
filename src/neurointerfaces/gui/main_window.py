@@ -1,18 +1,7 @@
-from abc import ABC, abstractmethod
+from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QMainWindow, QTabWidget, QVBoxLayout, QWidget
 
-
-class IMainWindow(ABC):
-    @abstractmethod
-    def show(self) -> None:
-        pass
-
-    @abstractmethod
-    def close(self) -> None:
-        pass
-
-
-class MainWindow(QMainWindow, IMainWindow, ABC):
+class MainWindow(QMainWindow):
     def __init__(self, record_services: dict, analysis_services: dict, parent: QWidget = None):
         super().__init__(parent)
 
@@ -49,7 +38,7 @@ class MainWindow(QMainWindow, IMainWindow, ABC):
         # При закрытии окна мы должны убедиться, что все потоки остановлены
         self.closing = False
 
-    def closeEvent(self, event):
+    def closeEvent(self, event: QCloseEvent) -> None:
         """Переопределяем событие закрытия окна."""
         if not self.closing:
             self.closing = True
