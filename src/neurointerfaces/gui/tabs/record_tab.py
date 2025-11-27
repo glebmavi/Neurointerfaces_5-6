@@ -93,7 +93,7 @@ class RecordTabWidget(QWidget):
         plot_group = QGroupBox("Параметры графика")
         plot_layout = QFormLayout()
         self.refresh_spin = QSpinBox()
-        self.refresh_spin.setRange(20, 1000)
+        self.refresh_spin.setRange(10, 1000)
         self.refresh_spin.setValue(50)
         self.refresh_spin.setSuffix(" мс")
 
