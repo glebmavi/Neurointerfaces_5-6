@@ -83,7 +83,7 @@ class AnalysisWorker(QObject):
             self.notch_filter.configure(50.0, fs)
             signal = self.notch_filter.apply(signal)
 
-            # Broad bandpass 1-40 Hz # TODO: Why 1-40?
+            # Broad bandpass 1-40 Hz
             self.broad_bandpass_filter.configure(1.0, 40.0, fs)
             signal = self.broad_bandpass_filter.apply(signal)
 

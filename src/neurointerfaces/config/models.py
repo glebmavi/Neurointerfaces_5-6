@@ -21,7 +21,7 @@ class BaudRate(Enum):
 class BrainWave(Enum):
     ALPHA = "Alpha (8-13 Hz)"
     BETA = "Beta (13-30 Hz)"
-    GAMMA = "Gamma (30-130 Hz)"
+    GAMMA = "Gamma (30-100 Hz)"
     THETA = "Theta (4-8 Hz)"
     DELTA = "Delta (0.5-4 Hz)"
 
@@ -29,7 +29,7 @@ class BrainWave(Enum):
 bands_map = {
     BrainWave.ALPHA.value: (8, 13),
     BrainWave.BETA.value: (13, 30),
-    BrainWave.GAMMA.value: (30, 130),
+    BrainWave.GAMMA.value: (30, 100),
     BrainWave.THETA.value: (4, 8),
     BrainWave.DELTA.value: (0.5, 4),
 }
