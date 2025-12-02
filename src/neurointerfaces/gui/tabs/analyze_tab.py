@@ -55,13 +55,13 @@ class AnalysisWorker(QObject):
     @Slot()
     def run(self):
         try:
-            # 1. Загрузка данных
+            # Загрузка данных
             df = self.storage.load_csv_columns(
                 self.file_path, [self.time_col, self.signal_col]
             )
             if not self.is_running: return
 
-            # 2. Предобработка
+            # Предобработка
             df = self.preprocessor.interpolate(df, self.signal_col)
             # Удаляем выбросы только из сигнала
             df[self.signal_col] = self.preprocessor.remove_spikes(
@@ -73,12 +73,12 @@ class AnalysisWorker(QObject):
             signal = df[self.signal_col].values
             time_v = df[self.time_col].values
 
-            # 3. Определение Fs (частоты дискретизации)
+            # Определение Fs (частоты дискретизации)
             fs = float(1.0 / np.mean(np.diff(time_v)))
             if np.isnan(fs) or fs <= 0:
                 raise ValueError("Не удалось определить частоту дискретизации (Fs) из временного столбца.")
 
-            # 4. Фильтрация
+            # Фильтрация
             # Notch filter at 50 Hz
             self.notch_filter.configure(50.0, fs)
             signal = self.notch_filter.apply(signal)
@@ -93,11 +93,11 @@ class AnalysisWorker(QObject):
             df['filtered'] = filtered_signal
             if not self.is_running: return
 
-            # 5. Вычисление спектра (Welch)
+            # Вычисление спектра (Welch)
             freqs, psd = self.transformer.compute_welch(filtered_signal, fs=fs)
             if not self.is_running: return
 
-            # 6. Вычисление мощности
+            # Вычисление мощности
             abs_power = self.feature_calc.absolute_power(freqs, psd, self.band)
             rel_power = self.feature_calc.relative_power(freqs, psd, self.band)
 

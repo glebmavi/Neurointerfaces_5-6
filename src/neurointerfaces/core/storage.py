@@ -28,7 +28,6 @@ class PandasStorage(IStorage):
             df.to_csv(path, index=False)
         except Exception as e:
             print(f"Ошибка сохранения CSV: {e}")
-            # В реальном приложении здесь должен быть raise или логгирование
 
     def load_csv_preview(self, path: str, nrows: int = 10) -> Tuple[List[str], List[List[str]]]:
         try:

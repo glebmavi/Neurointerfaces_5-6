@@ -121,25 +121,20 @@ class FirmataProtocol(IProtocol):
             if getattr(self.config, "extra", None):
                 sampling_ms = int(self.config.extra.get("sampling_ms", sampling_ms))
 
-            # start sampling (this is critical)
             self.board.samplingOn(sampling_ms)
 
             # register callbacks for each analog channel
             for pin_name in self.channels:
                 idx = int(pin_name[1:])  # 'A0' -> 0
-                pin = self.board.analog[idx]  # use board.analog[...] as recommended by README
+                pin = self.board.analog[idx]
 
                 def make_cb(name):
                     def _cb(value):
-                        # callback runs from pyfirmata2 internal thread
                         with self._lock:
-                            # value is float in 0..1 or None
                             if value is None:
                                 self.latest_values[name] = 0.0
                             else:
                                 self.latest_values[name] = float(value)
-                            # debug line (optional) - comment out when stable:
-                            # print(f"[Firmata callback] {name} -> {self.latest_values[name]:.4f}")
                     return _cb
 
                 pin.register_callback(make_cb(pin_name))
@@ -196,7 +191,6 @@ class FirmataProtocol(IProtocol):
 
         raw_line = (",".join(values) + "\r\n").encode("utf-8")
 
-        # small throttle so reader loop doesn't spin too hard
         time.sleep(0.001)
         return raw_line
 

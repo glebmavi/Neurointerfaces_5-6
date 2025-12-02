@@ -58,12 +58,12 @@ class RecordTabWidget(QWidget):
     def init_ui(self):
         main_layout = QHBoxLayout(self)
 
-        # --- Левая панель (Управление) ---
+        # Левая панель (Управление)
         controls_panel = QWidget()
         controls_layout = QVBoxLayout(controls_panel)
         controls_panel.setFixedWidth(350)
 
-        # 1. Настройки подключения
+        # Настройки подключения
         conn_group = QGroupBox("Параметры подключения")
         conn_layout = QFormLayout()
 
@@ -89,7 +89,7 @@ class RecordTabWidget(QWidget):
         conn_layout.addRow("Каналы (пины):", self.channels_input)
         conn_group.setLayout(conn_layout)
 
-        # 2. Настройки записи и графика
+        # Настройки записи и графика
         plot_group = QGroupBox("Параметры графика")
         plot_layout = QFormLayout()
         self.refresh_spin = QSpinBox()
@@ -106,7 +106,7 @@ class RecordTabWidget(QWidget):
         plot_layout.addRow("Окно (Plot window):", self.window_spin)
         plot_group.setLayout(plot_layout)
 
-        # 3. Кнопки управления
+        # Кнопки управления
         controls_group = QGroupBox("Управление")
         controls_vlayout = QVBoxLayout()
         controls_hlayout = QHBoxLayout()
@@ -130,7 +130,7 @@ class RecordTabWidget(QWidget):
         controls_layout.addWidget(controls_group)
         controls_layout.addStretch()
 
-        # --- Правая панель (График) ---
+        # Правая панель (График)
         self.plot_widget = PlotWidget(title="Real-Time EEG Сигнал")
         self.plot_widget.set_labels(left='ADC Value', bottom='Время (с)')
         self.plot_widget.get_plot_item().addLegend()
@@ -159,7 +159,6 @@ class RecordTabWidget(QWidget):
 
     @Slot()
     def start_acquisition(self):
-        # 1. Сбор конфигурации
         try:
             proto_config = ProtocolConfig(
                 protocol=self.protocol_combo.currentText(),
@@ -180,13 +179,13 @@ class RecordTabWidget(QWidget):
             QMessageBox.warning(self, "Ошибка конфигурации", f"Неверные параметры: {e}")
             return
 
-        # 2. Очистка буферов и графиков
+        # Очистка буферов и графиков
         self.data_buffer.clear()
         self.full_data = []
         self._reset_plots(pin_names)
         self.start_time = time.time()
 
-        # 3. Создание протокола
+        # Создание протокола
         try:
             protocol_impl = self.protocol_factory.create(proto_config)
             protocol_impl.configure(proto_config, pin_names)
@@ -194,7 +193,7 @@ class RecordTabWidget(QWidget):
             QMessageBox.critical(self, "Ошибка протокола", f"Не удалось создать протокол: {e}")
             return
 
-        # 4. Создание и запуск потока-читателя
+        # Создание и запуск потока-читателя
         self.reader_worker = ReaderWorker(protocol_impl, channels, self.data_buffer)
         self.reader_thread = QThread()
         self.reader_worker.moveToThread(self.reader_thread)
@@ -202,19 +201,15 @@ class RecordTabWidget(QWidget):
         self.reader_worker.error.connect(self._on_reader_error)
         self.reader_thread.started.connect(self.reader_worker.run)
 
-        # 5. Запуск
         self.reader_thread.start()
         self.plot_timer.start(refresh_ms)
 
-        # 6. Обновление UI
         self._set_ui_recording(True)
 
     @Slot()
     def stop_acquisition(self):
-        # 1. Остановка таймера графика
         self.plot_timer.stop()
 
-        # 2. Остановка потока-читателя
         if self.reader_worker:
             self.reader_worker.stop()
         if self.reader_thread:
@@ -224,7 +219,6 @@ class RecordTabWidget(QWidget):
         self.reader_worker = None
         self.reader_thread = None
 
-        # 3. Обновление UI
         self._set_ui_recording(False)
         print("Запись остановлена.")
 
@@ -248,7 +242,6 @@ class RecordTabWidget(QWidget):
         if not new_data:
             return
 
-        # Accumulate for full save
         self.full_data.extend(new_data)
 
         window_s = self.window_spin.value()
@@ -266,7 +259,6 @@ class RecordTabWidget(QWidget):
             data = self.plot_data[pin_name]
 
             # Оставляем только данные в пределах окна
-            # (Эффективнее использовать np.searchsorted или deque)
             times_np = np.array(data['time'])
             values_np = np.array(data['value'])
 
