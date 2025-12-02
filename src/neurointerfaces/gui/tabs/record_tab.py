@@ -189,6 +189,7 @@ class RecordTabWidget(QWidget):
         # 3. Создание протокола
         try:
             protocol_impl = self.protocol_factory.create(proto_config)
+            protocol_impl.configure(proto_config, pin_names)
         except Exception as e:
             QMessageBox.critical(self, "Ошибка протокола", f"Не удалось создать протокол: {e}")
             return
