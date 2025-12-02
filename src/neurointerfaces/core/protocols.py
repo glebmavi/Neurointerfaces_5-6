@@ -6,7 +6,8 @@ import serial
 import serial.tools.list_ports
 import numpy as np
 import time
-from pyfirmata import Arduino, util, Pin
+from pyfirmata2 import Arduino, Pin
+import threading
 
 from src.neurointerfaces.config.models import ProtocolConfig
 
@@ -92,75 +93,111 @@ class PySerialProtocol(IProtocol):
 
 
 class FirmataProtocol(IProtocol):
-    """Реализация протокола через Firmata."""
+    """Firmata implementation using pyFirmata2 (callback-driven)."""
 
     def __init__(self):
         super().__init__()
         self.board: Optional[Arduino] = None
         self.config: Optional[ProtocolConfig] = None
-        self.pins: Dict[str, Pin] = {}
-        self.channels: List[str] = []  # Имена пинов, 'A0', 'A1'
-        self.iterator: Optional[util.Iterator] = None
+        self.channels: List[str] = []
+        self.pins: Dict[str, object] = {}
+        self.latest_values: Dict[str, float] = {}
+        self._lock = threading.Lock()
 
     def configure(self, config: ProtocolConfig, channels: List[str]) -> None:
         self.config = config
-        self.channels = channels  # 'A0', 'A1' etc.
+        self.channels = channels
 
     def connect(self) -> None:
         if not self.config:
             raise ValueError("Конфигурация не установлена.")
-        try:
-            self.board = Arduino(self.config.port)
-            self.iterator = util.Iterator(self.board)
-            self.iterator.start()
 
+        try:
+            # open board
+            self.board = Arduino(self.config.port)
+
+            # sampling interval (ms) — try reading from config.extra or default to 19 ms
+            sampling_ms = 19
+            if getattr(self.config, "extra", None):
+                sampling_ms = int(self.config.extra.get("sampling_ms", sampling_ms))
+
+            # start sampling (this is critical)
+            self.board.samplingOn(sampling_ms)
+
+            # register callbacks for each analog channel
             for pin_name in self.channels:
-                pin = self.board.get_pin(f'a:{int(pin_name[1:])}:i')  # 'a:0:i'
+                idx = int(pin_name[1:])  # 'A0' -> 0
+                pin = self.board.analog[idx]  # use board.analog[...] as recommended by README
+
+                def make_cb(name):
+                    def _cb(value):
+                        # callback runs from pyfirmata2 internal thread
+                        with self._lock:
+                            # value is float in 0..1 or None
+                            if value is None:
+                                self.latest_values[name] = 0.0
+                            else:
+                                self.latest_values[name] = float(value)
+                            # debug line (optional) - comment out when stable:
+                            # print(f"[Firmata callback] {name} -> {self.latest_values[name]:.4f}")
+                    return _cb
+
+                pin.register_callback(make_cb(pin_name))
                 pin.enable_reporting()
+
                 self.pins[pin_name] = pin
-                time.sleep(0.1)  # Даем время пину инициализироваться
+                self.latest_values[pin_name] = 0.0
+
+                # small pause to let reporting start; not strictly necessary per-pin, but safe
+                time.sleep(0.02)
+
+            # Let a short time pass so first samples can arrive before the reader starts reading
+            time.sleep(0.05)
 
         except Exception as e:
+            # keep the same high-level error behaviour
             raise ConnectionError(f"Не удалось подключиться к Firmata {self.config.port}: {e}")
 
     def disconnect(self) -> None:
-        if self.board:
-            self.board.exit()
+        try:
+            if self.board:
+                # stop sampling (if available) and exit
+                try:
+                    self.board.samplingOff()
+                except Exception:
+                    pass
+                try:
+                    self.board.exit()
+                except Exception:
+                    pass
+        finally:
             self.board = None
-
-        if self.iterator and self.iterator.is_alive():
-            self.iterator.join(timeout=1.0)  # Ждём до 1 сек
-
-        self.iterator = None
-        self.pins.clear()
+            self.pins.clear()
+            with self._lock:
+                self.latest_values.clear()
 
     def is_connected(self) -> bool:
         return self.board is not None
 
     def read_raw(self, timeout_ms: Optional[int] = None) -> Optional[bytes]:
         """
-        Для Firmata 'read_raw' не совсем подходит, т.к. она event-driven.
-        Мы симулируем 'read_raw' чтением текущих значений всех пинов.
-        Возвращаем строку в том же формате, что и pySerial "val1,val2\n"
+        Return latest callback-updated values formatted like "val1,val2\r\n"
+        Values converted to 10-bit ADC (0..1023).
         """
         if not self.is_connected():
             return None
 
-        values = []
-        for pin_name in self.channels:
-            val = self.pins[pin_name].read()  # Читает значение [0.0, 1.0]
-            if val is None:
-                values.append("0.0")  # или 'NaN'
-            else:
-                values.append(f"{val * 1023:.0f}")  # Приводим к 10-bit ADC формату
+        with self._lock:
+            values = []
+            for pin in self.channels:
+                v = self.latest_values.get(pin, 0.0)
+                adc = int(max(0.0, min(1.0, v)) * 1023)
+                values.append(str(adc))
 
-        # Arduino (Serial.println()) добавляет \r\n
-        raw_line = (",".join(values) + "\r\n").encode('utf-8')
+        raw_line = (",".join(values) + "\r\n").encode("utf-8")
 
-        # Firmata очень быстрая, добавим небольшую задержку,
-        # чтобы не перегружать CPU в цикле ReaderWorker
+        # small throttle so reader loop doesn't spin too hard
         time.sleep(0.001)
-
         return raw_line
 
 
